@@ -5,7 +5,6 @@ use super::icons::SvgIcon;
 pub struct GlyphMeta {
     pub name: String,
     pub svg: String,
-    pub source_path: std::path::PathBuf,
     pub codepoint: u32,
     pub unicode: String,
 }
@@ -22,7 +21,6 @@ pub fn add_codepoints(icons: Vec<SvgIcon>, start: u32) -> Vec<GlyphMeta> {
         glyphs.push(GlyphMeta {
             name: icon.name,
             svg: icon.svg,
-            source_path: icon.source_path,
             codepoint,
             unicode,
         });
@@ -48,13 +46,11 @@ impl GlyphMeta {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn make_icon(name: &str) -> SvgIcon {
         SvgIcon {
             name: name.to_string(),
             svg: "<svg></svg>".to_string(),
-            source_path: PathBuf::from(format!("{}.svg", name)),
         }
     }
 
@@ -62,7 +58,6 @@ mod tests {
         GlyphMeta {
             name: name.to_string(),
             svg: "".to_string(),
-            source_path: PathBuf::from(format!("{}.svg", name)),
             codepoint,
             unicode: format!("&#x{:x};", codepoint),
         }
@@ -101,7 +96,6 @@ mod tests {
         let icons = vec![SvgIcon {
             name: "check".to_string(),
             svg: "<svg><path d=\"M1 1\"/></svg>".to_string(),
-            source_path: PathBuf::from("check.svg"),
         }];
         let glyphs = add_codepoints(icons, 0xe001);
         assert_eq!(glyphs[0].svg, "<svg><path d=\"M1 1\"/></svg>");
@@ -140,7 +134,6 @@ mod tests {
         let glyph = GlyphMeta {
             name: "bad".to_string(),
             svg: "".to_string(),
-            source_path: PathBuf::from("bad.svg"),
             codepoint: 0xD800,
             unicode: "&#xd800;".to_string(),
         };

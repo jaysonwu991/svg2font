@@ -22,13 +22,6 @@
 # Logs
 *.log
 
-# Node
-node_modules
-
-# Build outputs
-packages/svg2font-cli/bin/svg2font.js
-packages/svg2font/dist
-
 # Misc
 assets
 dist

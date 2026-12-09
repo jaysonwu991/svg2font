@@ -18,7 +18,6 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
 
       - name: Cache cargo registry and build artifacts
         uses: actions/cache@v4
@@ -40,78 +39,42 @@ jobs:
       - name: Run tests
         run: cargo test
 
-      - name: Check napi feature compiles
-        run: cargo check --features napi
-
-      - name: Check wasm feature compiles
-        run: cargo check --lib --features wasm --no-default-features --target wasm32-unknown-unknown
-
-  # ─── TypeScript typecheck, lint & format ─────────────────────────────────────
-  check-ts:
-    name: TypeScript Typecheck, Lint & Format
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Check formatting
-        run: pnpm format:check
-
   # ─── CLI binary build ─────────────────────────────────────────────────────────
   build-cli:
     name: Build CLI ${{ matrix.target }}
-    needs: [check, check-ts]
+    needs: check
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         include:
           - target: aarch64-apple-darwin
             os: macos-latest
-            npm_pkg: darwin-arm64
+            platform: darwin-arm64
             binary: svg2font
             archive_ext: tar.gz
 
           - target: x86_64-apple-darwin
             os: macos-latest
-            npm_pkg: darwin-x64
+            platform: darwin-x64
             binary: svg2font
             archive_ext: tar.gz
 
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-latest
-            npm_pkg: linux-x64
+            platform: linux-x64
             binary: svg2font
             archive_ext: tar.gz
 
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-latest
-            npm_pkg: linux-arm64
+            platform: linux-arm64
             binary: svg2font
             archive_ext: tar.gz
             use_cross: true
 
           - target: x86_64-pc-windows-msvc
             os: windows-latest
-            npm_pkg: win32-x64
+            platform: win32-x64
             binary: svg2font.exe
             archive_ext: zip
 
@@ -139,7 +102,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          asset="svg2font-${GITHUB_REF_NAME}-${{ matrix.npm_pkg }}"
+          asset="svg2font-${GITHUB_REF_NAME}-${{ matrix.platform }}"
           staged="$(mktemp -d)"
           cp "target/${{ matrix.target }}/release/${{ matrix.binary }}" "${staged}/${{ matrix.binary }}"
           cd "${staged}"
@@ -151,59 +114,16 @@ jobs:
             mv "${asset}.tar.gz" "${GITHUB_WORKSPACE}/${asset}.tar.gz"
           fi
 
-      - name: Upload CLI binary artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: cli-${{ matrix.npm_pkg }}
-          path: target/${{ matrix.target }}/release/${{ matrix.binary }}
-
       - name: Upload CLI release asset
         uses: actions/upload-artifact@v4
         with:
-          name: asset-${{ matrix.npm_pkg }}
-          path: svg2font-${{ github.ref_name }}-${{ matrix.npm_pkg }}.${{ matrix.archive_ext }}
-
-  # ─── WASM build ───────────────────────────────────────────────────────────────
-  build-wasm:
-    name: Build WASM
-    needs: [check, check-ts]
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - name: Cache cargo registry and build artifacts
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-wasm-${{ hashFiles('**/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-cargo-wasm-
-
-      - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-
-      - name: Build WASM
-        run: wasm-pack build --target nodejs --out-dir packages/svg2font/wasm --out-name svg2font_wasm -- --features wasm --no-default-features
-
-      - name: Upload WASM artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: svg2font-wasm
-          path: packages/svg2font/wasm/
+          name: asset-${{ matrix.platform }}
+          path: svg2font-${{ github.ref_name }}-${{ matrix.platform }}.${{ matrix.archive_ext }}
 
   # ─── GitHub release assets (curl | bash install) ─────────────────────────────
   release:
     name: Attach release assets
-    needs: [build-cli, build-wasm]
+    needs: build-cli
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -246,99 +166,3 @@ jobs:
         run: |
           find assets -type f -exec gh release upload "${{ github.ref_name }}" --repo jaysonwu991/svg2font --clobber {} \;
           gh release upload "${{ github.ref_name }}" --repo jaysonwu991/svg2font --clobber svg2font-manifest
-
-  # ─── Publish ──────────────────────────────────────────────────────────────────
-  publish:
-    name: Publish to npm
-    needs: [check, check-ts, build-cli, build-wasm]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-          registry-url: "https://registry.npmjs.org"
-
-      - name: Extract version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Download CLI binaries
-        uses: actions/download-artifact@v4
-        with:
-          pattern: cli-*
-          path: cli-artifacts
-
-      - name: Download WASM artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: svg2font-wasm
-          path: packages/svg2font/wasm
-
-      - name: Place CLI binaries into packages
-        shell: bash
-        run: |
-          for pkg in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do
-            cp cli-artifacts/cli-$pkg/svg2font packages/svg2font-cli/npm/$pkg/svg2font
-            chmod +x packages/svg2font-cli/npm/$pkg/svg2font
-          done
-          cp cli-artifacts/cli-win32-x64/svg2font.exe packages/svg2font-cli/npm/win32-x64/svg2font.exe
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build JS packages
-        run: |
-          pnpm --filter @jayson991/svg2font-cli build
-          pnpm --filter @jayson991/svg2font build
-
-      - name: Stamp version into all npm packages
-        run: |
-          VERSION=${{ steps.version.outputs.VERSION }}
-
-          # CLI platform packages
-          for pkg in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64; do
-            npm version "$VERSION" --no-git-tag-version --prefix packages/svg2font-cli/npm/$pkg
-          done
-
-          # svg2font-cli root package + update optionalDependencies
-          npm version "$VERSION" --no-git-tag-version --prefix packages/svg2font-cli
-          node -e "
-            const fs = require('fs');
-            const pkg = JSON.parse(fs.readFileSync('packages/svg2font-cli/package.json'));
-            const v = '$VERSION';
-            for (const k of Object.keys(pkg.optionalDependencies)) pkg.optionalDependencies[k] = v;
-            fs.writeFileSync('packages/svg2font-cli/package.json', JSON.stringify(pkg, null, 2) + '\n');
-          "
-
-          # svg2font library root package
-          npm version "$VERSION" --no-git-tag-version --prefix packages/svg2font
-
-      - name: Publish CLI platform packages
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          for pkg in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64; do
-            npm publish packages/svg2font-cli/npm/$pkg/ --access public
-          done
-
-      - name: Publish @jayson991/svg2font-cli
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish packages/svg2font-cli/ --access public
-
-      - name: Publish @jayson991/svg2font
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish packages/svg2font/ --access public
