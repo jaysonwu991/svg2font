@@ -1,0 +1,120 @@
+name: Rust Checks
+
+on:
+  workflow_call:
+    inputs:
+      release_build:
+        description: Build and smoke-test the optimized release binary
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  lint:
+    name: Format & Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Lint Rust
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Check installer syntax
+        run: bash -n scripts/install.sh
+
+  test:
+    name: Test (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: macOS
+            os: macos-latest
+          - name: Windows
+            os: windows-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+
+      - name: Run tests
+        run: cargo test --all-targets --locked
+
+      - name: Build optimized binary
+        if: inputs.release_build
+        run: cargo build --release --locked
+
+      - name: Smoke-test the release binary
+        if: inputs.release_build
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          binary="target/release/svg2font"
+          if [ -f "${binary}.exe" ]; then
+            binary="${binary}.exe"
+          fi
+
+          output="$PWD/smoke-output"
+          rm -rf "${output}"
+
+          "${binary}" --version
+          "${binary}" \
+            --src "tests/fixtures/*.svg" \
+            --dist "${output}" \
+            --font-name smoke
+
+          for file in \
+            smoke.ttf \
+            smoke.woff \
+            smoke.woff2 \
+            smoke.eot \
+            smoke.svg \
+            smoke.css \
+            smoke.js \
+            smoke.json \
+            smoke.symbol.svg; do
+            test -s "${output}/smoke/${file}"
+          done
+
+          for file in demo.css demo.html; do
+            test -s "${output}/smoke/${file}"
+          done
+
+          test -s "${output}/smoke.zip"

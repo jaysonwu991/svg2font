@@ -1,6 +1,6 @@
 [package]
 name = "svg2font"
-version = "1.0.0"
+version = "0.0.0"
 edition = "2021"
 authors = ["svg2font contributors"]
 description = "SVG to icon font converter with comprehensive format support"
@@ -15,38 +15,38 @@ path = "src/main.rs"
 
 [dependencies]
 # CLI and argument parsing
-clap = { version = "4.5", features = ["derive"] }
+clap = { version = "4.6.10", features = ["derive"] }
 
 # SVG processing
-usvg = "0.47"
-svgtypes = "0.16"
+usvg = "0.51.0"
+svgtypes = "0.16.2"
 
 # Path and file handling
-glob = "0.3"
+glob = "0.3.4"
 
 # Compression and archiving
-zip = { version = "2", default-features = false, features = ["deflate"] }
-flate2 = "1.0"
-brotli = "8.0"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+flate2 = "1.1.11"
+brotli = "9.1.5"
 
 # Utilities
-thiserror = "2.0"
+thiserror = "2.0.21"
 
 # Serialization
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 
 # String manipulation
-heck = "0.5"
+heck = "0.5.0"
 
 # Async runtime for file operations
-tokio = { version = "1.42", features = ["fs", "macros", "rt-multi-thread"] }
+tokio = { version = "1.54.1", features = ["fs", "macros", "rt-multi-thread"] }
 
 # Date/time
-chrono = "0.4"
-write-fonts = "0.49"
-kurbo = "0.13"
-font-types = "0.12.0"
+chrono = "0.4.45"
+write-fonts = "0.56.0"
+kurbo = "0.13.1"
+font-types = "0.12.7"
 
 [profile.release]
 lto = true
