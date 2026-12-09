@@ -67,6 +67,10 @@ jobs:
           key: publish-${{ matrix.target }}
           cache-on-failure: true
 
+      - name: Set version from tag
+        shell: bash
+        run: bash scripts/set-version.sh "${GITHUB_REF_NAME}"
+
       - name: Install cross (Linux ARM)
         if: matrix.use_cross
         run: cargo install cross --git https://github.com/cross-rs/cross

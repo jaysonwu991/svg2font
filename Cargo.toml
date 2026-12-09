@@ -1,6 +1,6 @@
 [package]
 name = "svg2font"
-version = "1.0.0"
+version = "0.0.0"
 edition = "2021"
 authors = ["svg2font contributors"]
 description = "SVG to icon font converter with comprehensive format support"
