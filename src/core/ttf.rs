@@ -234,7 +234,8 @@ fn build_name_table(font_name: &str) -> Name {
 /// em square (1024×1024) then flip Y (SVG Y-down → TTF Y-up).
 fn svg_to_bezpath(glyph: &GlyphMeta) -> Result<BezPath> {
     let opt = usvg::Options::default();
-    let tree = usvg::Tree::from_data(glyph.svg.as_bytes(), &opt)
+    let resolvers = usvg::Resolvers::default();
+    let tree = usvg::Tree::from_data(glyph.svg.as_bytes(), &opt, &resolvers)
         .map_err(|e| Error::SvgParse(format!("glyph '{}': {e}", glyph.name)))?;
 
     let mut bezpath = BezPath::new();

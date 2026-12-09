@@ -54,7 +54,7 @@ mod tests {
         assert_eq!(archive.len(), 2);
 
         let names: Vec<String> = (0..archive.len())
-            .map(|i| archive.by_index(i).unwrap().name().to_string())
+            .map(|i| archive.by_index(i).unwrap().name().unwrap().to_string())
             .collect();
         assert!(names.contains(&"iconfont.ttf".to_string()));
         assert!(names.contains(&"iconfont.css".to_string()));
