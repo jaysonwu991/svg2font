@@ -1,22 +1,17 @@
-#[cfg(feature = "native")]
 use heck::AsKebabCase;
-use std::path::PathBuf;
 
 /// SVG icon with metadata
 #[derive(Debug, Clone)]
 pub struct SvgIcon {
     pub name: String,
     pub svg: String,
-    pub source_path: PathBuf,
 }
 
-#[cfg(feature = "native")]
 pub fn sanitize_icon_name(name: &str) -> String {
     format!("{}", AsKebabCase(name))
 }
 
 /// Load SVG icons from glob pattern with optimized allocations
-#[cfg(feature = "native")]
 pub async fn load_icons(pattern: &str) -> crate::Result<Vec<SvgIcon>> {
     use crate::Error;
     use glob::glob;
@@ -38,21 +33,17 @@ pub async fn load_icons(pattern: &str) -> crate::Result<Vec<SvgIcon>> {
         let content = fs::read_to_string(&path).await?;
         let name = sanitize_icon_name(path.file_stem().and_then(|s| s.to_str()).unwrap_or("icon"));
 
-        icons.push(SvgIcon {
-            name,
-            svg: content,
-            source_path: path,
-        });
+        icons.push(SvgIcon { name, svg: content });
     }
 
     icons.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     Ok(icons)
 }
 
-#[cfg(all(test, feature = "native"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
+    use crate::test_support::TempDir;
     use tokio::fs;
 
     #[test]
@@ -75,7 +66,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_load_icons_from_dir() {
-        let dir = tempdir().unwrap();
+        let dir = TempDir::new();
         let svg_content = r#"<svg viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></svg>"#;
 
         fs::write(dir.path().join("home.svg"), svg_content)
@@ -99,7 +90,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_load_icons_sorted_order() {
-        let dir = tempdir().unwrap();
+        let dir = TempDir::new();
         let svg = r#"<svg><path d="M0 0"/></svg>"#;
 
         for name in &["zebra", "apple", "mango"] {
@@ -118,7 +109,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_load_icons_name_sanitization() {
-        let dir = tempdir().unwrap();
+        let dir = TempDir::new();
         let svg = r#"<svg><path d="M0 0"/></svg>"#;
         fs::write(dir.path().join("MyIcon.svg"), svg).await.unwrap();
 
@@ -126,6 +117,5 @@ mod tests {
         let icons = load_icons(&pattern).await.unwrap();
 
         assert_eq!(icons[0].name, "my-icon");
-        assert_eq!(icons[0].source_path, dir.path().join("MyIcon.svg"));
     }
 }

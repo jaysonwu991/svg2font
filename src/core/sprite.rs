@@ -64,13 +64,11 @@ fn extract_svg_content(svg: &str) -> (String, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn make_glyph(name: &str, svg: &str, codepoint: u32) -> GlyphMeta {
         GlyphMeta {
             name: name.to_string(),
             svg: svg.to_string(),
-            source_path: PathBuf::from(format!("{}.svg", name)),
             codepoint,
             unicode: format!("&#x{:x};", codepoint),
         }

@@ -3,26 +3,7 @@ use std::io::Write;
 use zip::write::FileOptions;
 use zip::ZipWriter;
 
-/// Create ZIP archive in memory and return the raw bytes
-pub fn create_zip_bytes(files: Vec<(String, Vec<u8>)>) -> Result<Vec<u8>> {
-    let buf = std::io::Cursor::new(Vec::new());
-    let mut zip = ZipWriter::new(buf);
-
-    let options = FileOptions::<()>::default()
-        .compression_method(zip::CompressionMethod::Deflated)
-        .unix_permissions(0o755);
-
-    for (name, content) in files {
-        zip.start_file(&name, options)?;
-        zip.write_all(&content)?;
-    }
-
-    let cursor = zip.finish()?;
-    Ok(cursor.into_inner())
-}
-
 /// Create ZIP archive with font files, writing to disk
-#[cfg(feature = "native")]
 pub async fn create_zip(
     dist: &str,
     file_base: &str,
@@ -49,15 +30,15 @@ pub async fn create_zip(
     Ok(zip_path)
 }
 
-#[cfg(all(test, feature = "native"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::tempdir;
+    use crate::test_support::TempDir;
     use zip::ZipArchive;
 
     #[tokio::test]
     async fn test_create_zip_produces_valid_archive() {
-        let dir = tempdir().unwrap();
+        let dir = TempDir::new();
         let dist = dir.path().to_str().unwrap();
 
         let files = vec![
@@ -81,7 +62,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_create_zip_path_format() {
-        let dir = tempdir().unwrap();
+        let dir = TempDir::new();
         let dist = dir.path().to_str().unwrap();
 
         let zip_path = create_zip(dist, "myfont", vec![]).await.unwrap();
@@ -90,7 +71,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_create_zip_creates_dist_dir() {
-        let dir = tempdir().unwrap();
+        let dir = TempDir::new();
         let dist = format!("{}/new_subdir", dir.path().display());
 
         create_zip(&dist, "font", vec![]).await.unwrap();

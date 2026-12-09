@@ -82,13 +82,11 @@ pub fn build_css(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn make_glyph(name: &str, codepoint: u32) -> GlyphMeta {
         GlyphMeta {
             name: name.to_string(),
             svg: "".to_string(),
-            source_path: PathBuf::from(format!("{}.svg", name)),
             codepoint,
             unicode: format!("&#x{:x};", codepoint),
         }
