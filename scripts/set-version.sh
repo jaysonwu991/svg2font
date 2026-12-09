@@ -51,7 +51,8 @@ for index, line in enumerate(lines):
         continue
     if in_package and re.match(r"^version\s*=", stripped):
         indent = line[: len(line) - len(line.lstrip())]
-        lines[index] = f'{indent}version = "{version}"\n'
+        newline = "\r\n" if line.endswith("\r\n") else "\n"
+        lines[index] = f'{indent}version = "{version}"{newline}'
         patched_cargo = True
         break
 
@@ -66,7 +67,7 @@ with open(lock_path, encoding="utf-8") as handle:
     lock = handle.read()
 
 lock, count = re.subn(
-    r'(?m)(\[\[package\]\]\nname = "svg2font"\nversion = ")[^"]+(")',
+    r'(?m)(\[\[package\]\]\r?\nname = "svg2font"\r?\nversion = ")[^"]+(")',
     rf'\g<1>{version}\g<2>',
     lock,
     count=1,
